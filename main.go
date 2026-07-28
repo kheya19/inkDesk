@@ -4,7 +4,7 @@ import (
 	"log"
 
 	"inkDesk/config"
-	"inkDesk/handlers"
+	"inkDesk/routes"
 
 	"github.com/gofiber/fiber/v2"
 )
@@ -14,13 +14,17 @@ func main() {
 
 	app := fiber.New()
 
-	app.Post("/request-otp", handlers.RequestOTP)
-	app.Post("/verify-login", handlers.VerifyLogin)
+	api := app.Group("/api")
+	auth := api.Group("/auth")
+	device := api.Group("/device")
 
-	log.Println("Server is running on port 3000")
-
+	routes.AuthRoutes(auth)
+	routes.DeviceRoutes(device)
 	err := app.Listen(":3000")
 	if err != nil {
 		log.Fatal(err)
+	} else {
+		log.Println("Server is running on port 3000")
 	}
+
 }

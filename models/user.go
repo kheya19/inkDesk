@@ -14,6 +14,9 @@ type User struct {
 	Countrycode string    `gorm:"not null" json:"countrycode"`
 	Phone       string    `gorm:"not null" json:"phone"`
 	CreatedAt   time.Time `json:"created_at"`
+
+	Otps          []Otp          `gorm:"foreignKey:UserID;references:ID" json:"-"`
+	RefreshTokens []RefreshToken `gorm:"foreignKey:UserID;references:ID" json:"-"`
 }
 
 // BeforeCreate is a GORM hook that is called before a new record is created in the database.
