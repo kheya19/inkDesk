@@ -9,4 +9,5 @@ import (
 func DeviceRoutes(router fiber.Router) {
 	router.Post("/create-device", handlers.CreateDevice)
 	router.Patch("/update-device/:id", handlers.UpdateDevice)
+	router.Get("/frame/:id", handlers.GetFrameData)
 }

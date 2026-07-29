@@ -1,12 +1,18 @@
 package handlers
 
 import (
+	"encoding/json"
+	"log"
+	"time"
+
 	"inkDesk/config"
 	"inkDesk/models"
+	"inkDesk/utils"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/lib/pq"
+	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
 
@@ -190,4 +196,59 @@ func UpdateDevice(c *fiber.Ctx) error {
 
 	config.DB.Preload("Status").Preload("Config").First(&device, "device_id = ?", deviceID)
 	return c.JSON(device)
+}
+
+func GetFrameData(c *fiber.Ctx) error {
+	deviceID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return c.Status(400).JSON(fiber.Map{"error": "invalid device id"})
+	}
+
+	var device models.Device
+	if err := config.DB.First(&device, "device_id = ?", deviceID).Error; err != nil {
+		return c.Status(404).JSON(fiber.Map{"error": "device not found"})
+	}
+
+	weather, err := utils.FetchWeather(device.Latitude, device.Longitude)
+	if err != nil {
+		return c.Status(502).JSON(fiber.Map{"error": "failed to fetch weather: " + err.Error()})
+	}
+
+	aqi, err := utils.FetchAQI(device.Latitude, device.Longitude)
+	if err != nil {
+		return c.Status(502).JSON(fiber.Map{"error": "failed to fetch aqi: " + err.Error()})
+	}
+
+	forecastJSON, err := json.Marshal(weather.Forecast)
+	if err != nil {
+		return c.Status(500).JSON(fiber.Map{"error": "failed to encode forecast"})
+	}
+	aqiChartJSON, err := json.Marshal(aqi.Chart)
+	if err != nil {
+		return c.Status(500).JSON(fiber.Map{"error": "failed to encode aqi chart"})
+	}
+
+	var frame models.FrameData
+	err = config.DB.Where("device_id = ?", deviceID).First(&frame).Error
+	if err != nil {
+		frame = models.FrameData{DeviceID: deviceID}
+	}
+
+	frame.WeatherTempC = weather.TempC
+	frame.WeatherHumidity = weather.HumidityPct
+	frame.WeatherCode = weather.Code
+	frame.WeatherHighC = weather.HighC
+	frame.WeatherLowC = weather.LowC
+	frame.Forecast = datatypes.JSON(forecastJSON)
+	frame.AQIValue = aqi.Value
+	frame.AQILabel = aqi.Label
+	frame.AQIChart = datatypes.JSON(aqiChartJSON)
+	frame.LastUpdated = time.Now()
+
+	if err := config.DB.Save(&frame).Error; err != nil {
+		log.Println("Error saving frame data:", err)
+		return c.Status(500).JSON(fiber.Map{"error": "failed to save frame data"})
+	}
+
+	return c.JSON(frame)
 }

@@ -38,7 +38,18 @@ func ConnectDB() {
 	// UUID extension enable karo Postgres mein
 	db.Exec(`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`)
 
-	db.AutoMigrate(&models.User{}, &models.Otp{}, &models.RefreshToken{}, &models.Device{}, &models.DeviceStatus{}, &models.DeviceConfig{})
+	err = db.AutoMigrate(
+		&models.User{},
+		&models.Otp{},
+		&models.RefreshToken{},
+		&models.Device{},
+		&models.DeviceStatus{},
+		&models.DeviceConfig{},
+		&models.FrameData{},
+	)
 
+	if err != nil {
+		log.Fatal("AutoMigrate failed:", err)
+	}
 	log.Println("Connected to Supabase postgres successfully")
 }
