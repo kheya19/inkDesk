@@ -15,8 +15,12 @@ type FrameData struct {
 	WeatherHighC    float64        `gorm:"type:numeric(5,2)" json:"weather_high_c"`
 	WeatherLowC     float64        `gorm:"type:numeric(5,2)" json:"weather_low_c"`
 	Forecast        datatypes.JSON `gorm:"type:jsonb" json:"forecast"`
-	AQIValue        int            `json:"aqi_value"`
-	AQILabel        string         `json:"aqi_label"`
-	AQIChart        datatypes.JSON `gorm:"type:jsonb" json:"aqi_chart"`
-	LastUpdated     time.Time      `gorm:"not null;default:now()" json:"last_updated"`
+
+	AQIValue int            `json:"aqi_value"`
+	AQILabel string         `json:"aqi_label"`
+	AQIChart datatypes.JSON `gorm:"type:jsonb" json:"aqi_chart"`
+
+	LastUpdated time.Time `gorm:"not null;default:now()" json:"last_updated"`
+
+	Quote datatypes.JSON `gorm:"type:jsonb" json:"quote"`
 }

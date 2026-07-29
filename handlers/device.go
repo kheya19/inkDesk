@@ -219,19 +219,44 @@ func GetFrameData(c *fiber.Ctx) error {
 		return c.Status(502).JSON(fiber.Map{"error": "failed to fetch aqi: " + err.Error()})
 	}
 
+	var cfg models.DeviceConfig
+	if err := config.DB.First(&cfg, "device_id = ?", deviceID).Error; err != nil {
+		return c.Status(404).JSON(fiber.Map{"error": "device config not found"})
+	}
+
+	quote, err := utils.FetchQuote(cfg.QuoteCategory)
+	if err != nil {
+		log.Println("Error fetching quote:", err)
+		return c.Status(502).JSON(fiber.Map{"error": "failed to fetch quote: " + err.Error()})
+	}
+
 	forecastJSON, err := json.Marshal(weather.Forecast)
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": "failed to encode forecast"})
 	}
+
 	aqiChartJSON, err := json.Marshal(aqi.Chart)
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": "failed to encode aqi chart"})
 	}
 
+	// Only keep quote and author
+	quoteData := utils.QuoteResponse{
+		Quote:  quote.Quote,
+		Author: quote.Author,
+	}
+
+	quoteJSON, err := json.Marshal(quoteData)
+	if err != nil {
+		return c.Status(500).JSON(fiber.Map{"error": "failed to encode quote"})
+	}
+
 	var frame models.FrameData
 	err = config.DB.Where("device_id = ?", deviceID).First(&frame).Error
 	if err != nil {
-		frame = models.FrameData{DeviceID: deviceID}
+		frame = models.FrameData{
+			DeviceID: deviceID,
+		}
 	}
 
 	frame.WeatherTempC = weather.TempC
@@ -240,9 +265,13 @@ func GetFrameData(c *fiber.Ctx) error {
 	frame.WeatherHighC = weather.HighC
 	frame.WeatherLowC = weather.LowC
 	frame.Forecast = datatypes.JSON(forecastJSON)
+
 	frame.AQIValue = aqi.Value
 	frame.AQILabel = aqi.Label
 	frame.AQIChart = datatypes.JSON(aqiChartJSON)
+
+	frame.Quote = datatypes.JSON(quoteJSON)
+
 	frame.LastUpdated = time.Now()
 
 	if err := config.DB.Save(&frame).Error; err != nil {
