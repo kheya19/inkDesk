@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"gorm.io/gorm"
 )
 
@@ -39,11 +40,11 @@ type DeviceStatus struct {
 }
 
 type DeviceConfig struct {
-	DeviceID         uuid.UUID `gorm:"type:uuid;primaryKey" json:"id"`
-	PortfolioSymbols []string  `gorm:"type:text[]" json:"portfolio_symbols"`
-	QuoteCategory    string    `gorm:"not null;default:'general'" json:"quote_category"`
-	ShowIndoor       bool      `gorm:"not null;default:true" json:"show_indoor"`
-	ShowPortfolio    bool      `gorm:"not null;default:true" json:"show_portfolio"`
-	ShowAqi          bool      `gorm:"not null;default:true" json:"show_aqi"`
-	RefreshMinutes   int       `gorm:"not null;default:30" json:"refresh_minutes"`
+	DeviceID         uuid.UUID      `gorm:"type:uuid;primaryKey" json:"id"`
+	PortfolioSymbols pq.StringArray `gorm:"type:text[]" json:"portfolio_symbols"`
+	QuoteCategory    string         `gorm:"not null;default:'general'" json:"quote_category"`
+	ShowIndoor       bool           `gorm:"not null;default:true" json:"show_indoor"`
+	ShowPortfolio    bool           `gorm:"not null;default:true" json:"show_portfolio"`
+	ShowAqi          bool           `gorm:"not null;default:true" json:"show_aqi"`
+	RefreshMinutes   int            `gorm:"not null;default:30" json:"refresh_minutes"`
 }

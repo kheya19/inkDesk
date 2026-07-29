@@ -5,6 +5,9 @@ import (
 	"inkDesk/models"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
+	"github.com/lib/pq"
+	"gorm.io/gorm"
 )
 
 type CreateDeviceInput struct {
@@ -30,4 +33,161 @@ func CreateDevice(c *fiber.Ctx) error {
 	}
 
 	return c.Status(201).JSON(device)
+}
+
+type DeviceInput struct {
+	Name           *string  `json:"name,omitempty"`
+	AssignedUserID *string  `json:"assigned_user_id,omitempty"`
+	TimeZone       *string  `json:"timezone,omitempty"`
+	Latitude       *float64 `json:"latitude,omitempty"`
+	Longitude      *float64 `json:"longitude,omitempty"`
+	WifiSSID       *string  `json:"wifi_ssid,omitempty"`
+	WifiPassword   *string  `json:"wifi_password,omitempty"`
+}
+
+type DeviceStatusInput struct {
+	LastSeen   *string `json:"last_seen,omitempty"`
+	BatteryPct *int    `json:"battery_pct,omitempty"`
+	WifiRssi   *int    `json:"wifi_rssi,omitempty"`
+	FwVersion  *string `json:"fw_version,omitempty"`
+}
+
+type DeviceConfigInput struct {
+	PortfolioSymbols *[]string `json:"portfolio_symbols,omitempty"`
+	QuoteCategory    *string   `json:"quote_category,omitempty"`
+	ShowIndoor       *bool     `json:"show_indoor,omitempty"`
+	ShowPortfolio    *bool     `json:"show_portfolio,omitempty"`
+	ShowAqi          *bool     `json:"show_aqi,omitempty"`
+	RefreshMinutes   *int      `json:"refresh_minutes,omitempty"`
+}
+
+type UpdateDeviceInput struct {
+	Device *DeviceInput       `json:"device,omitempty"`
+	Status *DeviceStatusInput `json:"status,omitempty"`
+	Config *DeviceConfigInput `json:"config,omitempty"`
+}
+
+func UpdateDevice(c *fiber.Ctx) error {
+
+	deviceID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return c.Status(400).JSON(fiber.Map{"error": "Invalid device ID"})
+	}
+
+	var device models.Device
+	if err := config.DB.First(&device, "device_id = ?", deviceID).Error; err != nil {
+		return c.Status(404).JSON(fiber.Map{"error": "device not found"})
+	}
+
+	var input UpdateDeviceInput
+	if err := c.BodyParser(&input); err != nil {
+		return c.Status(400).JSON(fiber.Map{"error": "Invalid input"})
+	}
+
+	if input.Device == nil && input.Status == nil && input.Config == nil {
+		return c.Status(400).JSON(fiber.Map{"error": "no fields to update"})
+	}
+
+	err = config.DB.Transaction(func(tx *gorm.DB) error {
+		if input.Device != nil {
+			updates := map[string]interface{}{}
+			d := input.Device
+
+			if d.Name != nil {
+				updates["name"] = *d.Name
+			}
+			if d.AssignedUserID != nil {
+				userID, err := uuid.Parse(*d.AssignedUserID)
+				if err != nil {
+					return fiber.NewError(400, "assigned_user_id must be a valid uuid")
+				}
+				var user models.User
+				if err := tx.First(&user, "id = ?", userID).Error; err != nil {
+					return fiber.NewError(400, "assigned_user_id does not reference an existing user")
+				}
+				updates["assigned_user_id"] = userID
+			}
+			if d.TimeZone != nil {
+				updates["time_zone"] = *d.TimeZone
+			}
+			if d.Latitude != nil {
+				updates["latitude"] = *d.Latitude
+			}
+			if d.Longitude != nil {
+				updates["longitude"] = *d.Longitude
+			}
+			if d.WifiSSID != nil {
+				updates["wifi_ss_id"] = *d.WifiSSID
+			}
+			if d.WifiPassword != nil {
+				updates["wifi_password"] = *d.WifiPassword
+			}
+
+			if len(updates) > 0 {
+				if err := tx.Model(&device).Updates(updates).Error; err != nil {
+					return err
+				}
+			}
+		}
+
+		if input.Status != nil {
+			s := input.Status
+			var status models.DeviceStatus
+			err := tx.Where("device_id = ?", deviceID).First(&status).Error
+			if err != nil {
+				status = models.DeviceStatus{DeviceID: deviceID}
+			}
+			if s.BatteryPct != nil {
+				status.BatteryPct = *s.BatteryPct
+			}
+			if s.WifiRssi != nil {
+				status.WifiRssi = *s.WifiRssi
+			}
+			if s.FwVersion != nil {
+				status.FwVersion = *s.FwVersion
+			}
+			if err := tx.Save(&status).Error; err != nil {
+				return err
+			}
+		}
+
+		if input.Config != nil {
+			cf := input.Config
+			var cfg models.DeviceConfig
+			err := tx.Where("device_id = ?", deviceID).First(&cfg).Error
+			if err != nil {
+				cfg = models.DeviceConfig{DeviceID: deviceID}
+			}
+			if cf.PortfolioSymbols != nil {
+				cfg.PortfolioSymbols = pq.StringArray(*cf.PortfolioSymbols)
+			}
+			if cf.QuoteCategory != nil {
+				cfg.QuoteCategory = *cf.QuoteCategory
+			}
+			if cf.ShowIndoor != nil {
+				cfg.ShowIndoor = *cf.ShowIndoor
+			}
+			if cf.ShowPortfolio != nil {
+				cfg.ShowPortfolio = *cf.ShowPortfolio
+			}
+			if cf.ShowAqi != nil {
+				cfg.ShowAqi = *cf.ShowAqi
+			}
+			if cf.RefreshMinutes != nil {
+				cfg.RefreshMinutes = *cf.RefreshMinutes
+			}
+			if err := tx.Save(&cfg).Error; err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		return c.Status(400).JSON(fiber.Map{"error": err.Error()})
+	}
+
+	config.DB.Preload("Status").Preload("Config").First(&device, "device_id = ?", deviceID)
+	return c.JSON(device)
 }
