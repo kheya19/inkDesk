@@ -23,4 +23,6 @@ type FrameData struct {
 	LastUpdated time.Time `gorm:"not null;default:now()" json:"last_updated"`
 
 	Quote datatypes.JSON `gorm:"type:jsonb" json:"quote"`
+
+	Clock datatypes.JSON `gorm:"type:jsonb" json:"clock"`
 }
