@@ -46,6 +46,7 @@ func ConnectDB() {
 		&models.DeviceStatus{},
 		&models.DeviceConfig{},
 		&models.FrameData{},
+		&models.FrameEvent{},
 	)
 
 	if err != nil {

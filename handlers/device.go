@@ -339,6 +339,27 @@ func GetFrameData(c *fiber.Ctx) error {
 			"error": "failed to save frame data",
 		})
 	}
+	// ---------------- Manual Events ----------------
 
-	return c.JSON(frame)
+	var events []models.FrameEvent
+
+	if device.AssignedUserID != nil {
+
+		if err := config.DB.
+			Where("user_id = ?", *device.AssignedUserID).
+			Order("event_date ASC").
+			Find(&events).Error; err != nil {
+
+			return c.Status(500).JSON(fiber.Map{
+				"error": "failed to fetch events",
+			})
+		}
+	}
+
+	// ---------------- Response ----------------
+
+	return c.JSON(fiber.Map{
+		"frame_data": frame,
+		"events":     events,
+	})
 }

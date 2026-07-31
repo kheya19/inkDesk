@@ -9,4 +9,5 @@ import (
 func AuthRoutes(router fiber.Router) {
 	router.Post("/request-otp", handlers.RequestOTP)
 	router.Post("/verify-login", handlers.VerifyLogin)
+
 }

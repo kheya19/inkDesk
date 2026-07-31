@@ -17,9 +17,12 @@ func main() {
 	api := app.Group("/api")
 	auth := api.Group("/auth")
 	device := api.Group("/device")
+	event := api.Group("/events")
 
 	routes.AuthRoutes(auth)
 	routes.DeviceRoutes(device)
+	routes.EventRoutes(event)
+
 	err := app.Listen(":3000")
 	if err != nil {
 		log.Fatal(err)
